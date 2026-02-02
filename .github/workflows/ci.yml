@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    env:
+      DJANGO_SETTINGS_MODULE: todo.settings
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.2"
+
+      - name: Install pipenv
+        run: pip install pipenv
+
+      - name: Install dependencies with pipenv
+        run: pipenv install --dev
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install pa11y
+        run: npm install -g pa11y
+
+      - name: Notify CI start (Discord)
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_number }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -X POST -H "Content-Type: application/json" \
+              -d "{\"content\":\"Demarrage de la CI pour ${REPO} (run #${RUN_ID})\"}" \
+              "$WEBHOOK_URL"
+          else
+            echo "No DISCORD_WEBHOOK_URL secret set, skipping Discord notification."
+          fi
+
+      - name: Run Django dev server in background
+        run: |
+          pipenv run python manage.py migrate
+          pipenv run python manage.py runserver 0.0.0.0:8000 &
+          sleep 10
+
+      - name: Run Ruff linter
+        run: pipenv run ruff check .
+
+      - name: Run Django auto tests and generate JSON
+        run: pipenv run python generate_result_test_auto.py
+
+      - name: Run Selenium E2E tests (TC016)
+        run: pipenv run python test_e2e_selenium.py
+
+      - name: Run Selenium E2E cross tests (TC017)
+        run: pipenv run python test_e2e_selenium_cross.py
+
+      - name: Run accessibility tests (pa11y)
+        run: pipenv run python test_accessibility.py
+
+      - name: Run aggregated test report
+        run: pipenv run python test_report.py | tee test_report_output.txt
+
+      - name: Generate delivery note PDF
+        run: pipenv run python generate_delivery_pdf.py
+
+      - name: Upload test JSON artifacts and PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-and-pdf
+          path: |
+            result_test_auto.json
+            result_test_selenium.json
+            result_test_accessibility.json
+            test_report_output.txt
+            delivery_note.pdf
+
+      - name: Notify CI success (Discord)
+        if: success()
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_number }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -X POST -H "Content-Type: application/json" \
+              -d "{\"content\":\"CI OK pour ${REPO} (run #${RUN_ID})\"}" \
+              "$WEBHOOK_URL"
+          else
+            echo "No DISCORD_WEBHOOK_URL secret set, skipping Discord notification."
+          fi
+
+      - name: Notify CI failure (Discord)
+        if: failure()
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_number }}
+        run: |
+          if [ -n "$WEBHOOK_URL" ]; then
+            curl -X POST -H "Content-Type: application/json" \
+              -d "{\"content\":\"CI en echec pour ${REPO} (run #${RUN_ID}). Verifiez les logs GitHub Actions.\"}" \
+              "$WEBHOOK_URL"
+          else
+            echo "No DISCORD_WEBHOOK_URL secret set, skipping Discord notification."
+          fi
+
+      - name: Comment test report on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const body = fs.readFileSync('test_report_output.txt', 'utf8');
+            const commentBody = [
+              'Test report',
+              '',
+              '```text',
+              body,
+              '```',
+              '',
+              'Le PDF de bon de livraison est disponible dans les artifacts de ce workflow.'
+            ].join('\n');
+
+            await github.rest.issues.createComment({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+              body: commentBody
+            });

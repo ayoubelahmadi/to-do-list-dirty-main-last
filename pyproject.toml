@@ -1,0 +1,5 @@
+[tool.ruff]
+line-length = 105
+target-version = "py313"
+[tool.ruff.lint]
+select = ["E", "F", "W"]

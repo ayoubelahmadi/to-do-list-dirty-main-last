@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Modifiez une tâche existante dans votre application To-Do List.">
+    <title>Mettre à jour une tâche</title>
+
+    <link rel="preload" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css" as="style"
+          onload="this.rel='stylesheet'">
+    <noscript>
+        <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    </noscript>
+
+    <style>
+        body {
+            background-color: #3a86ff;
+            color: #000000;
+            font-family: Arial, sans-serif;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px 20px;
+            margin: 8px 0;
+            box-sizing: border-box;
+        }
+
+        input::placeholder {
+            color: #333333;
+        }
+
+        .submit {
+            background-color: #0056b3;
+            color: #ffffff;
+        }
+
+        .center-column {
+            width: 600px;
+            margin: 20px auto;
+            padding: 20px;
+            background-color: #ffffff;
+            border-radius: 3px;
+            box-shadow: 6px 2px 30px 0px rgba(0, 0, 0, 0.75);
+        }
+
+        .item-row {
+            background-color: #8338ec;
+            margin: 10px;
+            padding: 20px;
+            border-radius: 3px;
+            color: #ffffff;
+            font-size: 16px;
+            box-shadow: 0px -1px 10px -4px rgba(0, 0, 0, 0.75);
+        }
+
+        .btn-info {
+            color: #ffffff;
+            background-color: #003366;
+            border-color: #003366;
+        }
+
+        .btn-danger {
+            background-color: #e59400;
+            color: #000000;
+            border-color: #e59400;
+        }
+
+        h1 {
+            text-align: center;
+            color: #ffffff;
+            font-size: 125px;
+            text-shadow: -1px 0 #000, 0 1px #000, 1px 0 #000, 0 -1px #000;
+        }
+
+        label.sr-only {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            margin: -1px;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+            border: 0;
+        }
+    </style>
+</head>
+<body>
+<h1><b>METTRE À JOUR</b></h1>
+
+<div class="center-column">
+    <form method="POST" action="">
+        {% csrf_token %}
+        <label for="{{ form.title.id_for_label }}" class="sr-only">Titre de la tâche</label>
+        {{ form.title }}
+
+        {% if form.complete %}
+            <label for="{{ form.complete.id_for_label }}" class="sr-only">Tâche terminée</label>
+            {{ form.complete }}
+        {% endif %}
+
+        {% if form.priority %}
+            <label for="{{ form.priority.id_for_label }}" class="sr-only">Tâche prioritaire</label>
+            {{ form.priority }}
+        {% endif %}
+
+        <input class="btn btn-info" type="submit" value="Enregistrer les modifications">
+    </form>
+
+
+    <div style="text-align: center; margin-top: 10px;">
+        <a class="btn btn-secondary" href="{% url 'list' %}">Annuler et revenir à la liste</a>
+    </div>
+</div>
+</body>
+</html>
